@@ -3,7 +3,7 @@ import { CELL, type CellKind } from "../game/defs";
 import type { Sim } from "../game/sim";
 import { Chips, Fx, Particles } from "./fx";
 import { makeDrill } from "./drill";
-import { buildGround, lavaMaterial, rockTexture } from "./ground";
+import { GroundField, lavaMaterial, rockTexture } from "./ground";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { G, canvasTex, clamp, group, halo, haloTex, lerp, mat, mesh, seeded } from "./kit";
@@ -127,7 +127,7 @@ function makeCrystal() {
     s.scale.set(0.62, sy, 0.62);
     s.rotation.z = x * 1.4;
   }
-  halo(0x66e8ff, 1.8, 0.85, g, 0, 0.08, 0.35);
+  halo(0x66e8ff, 1.15, 0.42, g, 0, 0.08, 0.35);
   return g;
 }
 
@@ -142,7 +142,7 @@ function makeChest() {
   mesh(G.rbox(0.9, 0.06, 0.6, 0.02), gold, g, 0, 0.14, 0.12);
   mesh(G.rbox(0.08, 0.5, 0.6, 0.02), gold, g, -0.32, 0.12, 0.12);
   mesh(G.rbox(0.08, 0.5, 0.6, 0.02), gold, g, 0.32, 0.12, 0.12);
-  halo(0xffd27a, 1.8, 0.55, g, 0, 0.12, 0.4);
+  halo(0xffd27a, 1.15, 0.32, g, 0, 0.12, 0.4);
   g.scale.setScalar(1.2);
   return g;
 }
@@ -198,23 +198,20 @@ function makeGas() {
   seam(0.18, 0.02, 1.25, 0.38);
   seam(-0.18, 0.12, 0.2, 0.34);
   seam(0.06, -0.18, 1.45, 0.3);
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 2; i++) {
     const vapor = new THREE.Sprite(new THREE.SpriteMaterial({
       map: haloTex(),
       color: 0xf4ffb0,
       transparent: true,
-      opacity: 0.82,
+      opacity: 0.7,
       depthWrite: false,
       blending: THREE.NormalBlending,
     }));
-    vapor.scale.setScalar(1.45 + (i % 3) * 0.22);
-    vapor.position.set(-0.16 + (i % 3) * 0.14, 0.5 + i * 0.08, 0.74);
+    vapor.scale.setScalar(1.35 + i * 0.2);
+    vapor.position.set(-0.08 + i * 0.16, 0.52 + i * 0.1, 0.74);
     vapor.name = "vapor" + i;
     g.add(vapor);
   }
-  const light = new THREE.PointLight(0xd8ff55, 2.2, 3.6, 2);
-  light.position.set(0, 0.1, 0.62);
-  g.add(light);
   return g;
 }
 
@@ -353,6 +350,13 @@ export class World {
   terrain = new THREE.Group();
   props = new THREE.Group();
   ground: THREE.Mesh | null = null;
+  groundField: GroundField | null = null;
+  kindMark: string[] | null = null;
+  viewX = 0;
+  viewY = 0;
+  viewOn = false;
+  drillDust = 0;
+  bossBoxAt = -1;
   lavaMat: THREE.ShaderMaterial;
   lavaPockets = new THREE.Group();
   dummy = new THREE.Object3D();
@@ -379,8 +383,9 @@ export class World {
   ventFx: THREE.Mesh | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance", alpha: false });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    const coarse = window.matchMedia?.("(pointer: coarse)").matches ?? false;
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !coarse, powerPreference: "high-performance", alpha: false });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.2;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -452,8 +457,14 @@ export class World {
     this.camera.updateProjectionMatrix();
   };
 
+  setView(x: number, y: number) {
+    this.viewX = x;
+    this.viewY = y;
+    this.viewOn = true;
+  }
+
   setQuality(q: "auto" | "low" | "medium" | "high") {
-    const pr = q === "low" ? 1 : q === "high" ? Math.min(2, window.devicePixelRatio) : Math.min(1.5, window.devicePixelRatio);
+    const pr = q === "low" ? 1 : Math.min(1.5, window.devicePixelRatio || 1);
     this.quality = pr;
     this.renderer.setPixelRatio(pr);
   }
@@ -480,6 +491,8 @@ export class World {
     this.lavaPockets = new THREE.Group();
     this.terrain.add(this.lavaPockets);
     this.dugMark = -1;
+    this.kindMark = null;
+    this.viewOn = false;
     this.syncTerrain(true);
 
     const surface = new THREE.Group();
@@ -595,6 +608,8 @@ export class World {
     this.terrain.clear();
     this.props.clear();
     this.ground = null;
+    this.groundField = null;
+    this.kindMark = null;
     this.lavaPockets = new THREE.Group();
     this.crystals.clear();
     this.chests.clear();
@@ -609,17 +624,26 @@ export class World {
   syncTerrain(force = false) {
     const sim = this.sim;
     if (!sim) return;
-    let dug = 0;
-    for (let i = 0; i < sim.kind.length; i++) if (sim.kind[i] === "air" || sim.kind[i] === "lava") dug++;
-    if (!force && dug === this.dugMark) {
+    const changed: Array<[number, number]> = [];
+    if (!force && this.kindMark && this.groundField) {
+      for (let r = 0; r < sim.rows; r++) {
+        for (let c = 0; c < sim.cols; c++) {
+          const i = sim.idx(c, r);
+          if (this.kindMark[i] !== sim.kind[i]) changed.push([c, r]);
+        }
+      }
+      if (!changed.length) return;
+      this.groundField.refresh(sim, changed);
+      this.kindMark = sim.kind.slice();
       this.syncProps();
       return;
     }
-    this.dugMark = dug;
     if (this.ground) {
       this.terrain.remove(this.ground);
       this.ground.geometry.dispose();
     }
+    this.groundField = new GroundField(sim);
+    this.kindMark = sim.kind.slice();
     const groundMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0.02, flatShading: false, side: THREE.DoubleSide });
     groundMat.onBeforeCompile = (shader) => {
       shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vRock;");
@@ -638,7 +662,7 @@ float rockNoise(vec2 p){
 float n = rockNoise(vRock.xy * 0.85) * 0.55 + rockNoise(vRock.xy * 2.1) * 0.3 + rockNoise(vRock.xy * 4.4) * 0.15;
 diffuseColor.rgb *= 0.92 + n * 0.14;`);
     };
-    this.ground = new THREE.Mesh(buildGround(sim), groundMat);
+    this.ground = new THREE.Mesh(this.groundField!.geometry, groundMat);
     this.terrain.add(this.ground);
     this.lavaPockets.clear();
     for (let r = 0; r < sim.rows; r++) {
@@ -697,8 +721,10 @@ diffuseColor.rgb *= 0.92 + n * 0.14;`);
   placeCam(k: number) {
     const sim = this.sim;
     if (!sim) return;
-    this.camX = lerp(this.camX, sim.px, k);
-    this.camY = lerp(this.camY, sim.py + 0.2, k);
+    const followX = this.viewOn ? this.viewX : sim.px;
+    const followY = this.viewOn ? this.viewY : sim.py;
+    this.camX = lerp(this.camX, followX, k);
+    this.camY = lerp(this.camY, followY + 0.2, k);
     const portrait = this.camera.aspect < 1;
     const inCave = sim.bossAlive && sim.py < sim.worldY(sim.level.layout.cavernRow) + 1.4;
     const dist = this.closeup ? 11.8 : inCave ? (portrait ? 17.4 : 14.2) : portrait ? 15.6 : 12.2;
@@ -780,9 +806,12 @@ diffuseColor.rgb *= 0.92 + n * 0.14;`);
     }
     this.props.visible = true;
     this.drill.root.visible = true;
-    this.drill.root.position.set(sim.px, sim.py, 0.72);
-    this.drill.body.rotation.z = lerp(this.drill.body.rotation.z, -sim.inputX * 0.25, 1 - Math.pow(0.001, dt));
-    this.drill.root.rotation.z = lerp(this.drill.root.rotation.z, clamp(-sim.inputX * 0.35, -0.5, 0.5), 0.15);
+    const drawX = this.viewOn ? this.viewX : sim.px;
+    const drawY = this.viewOn ? this.viewY : sim.py;
+    this.drill.root.position.set(drawX, drawY, 0.72);
+    const tilt = 1 - Math.exp(-10 * dt);
+    this.drill.body.rotation.z = lerp(this.drill.body.rotation.z, -sim.inputX * 0.25, tilt);
+    this.drill.root.rotation.z = lerp(this.drill.root.rotation.z, clamp(-sim.vx * 0.1, -0.45, 0.45), tilt);
     this.drill.bit.rotation.y += dt * (sim.drilling ? 22 : 6);
     this.drill.lamp.intensity = sim.drilling ? 2.6 : 1.5;
 
@@ -812,12 +841,18 @@ diffuseColor.rgb *= 0.92 + n * 0.14;`);
     this.boss.rotation.y = Math.PI + Math.sin(this.t * 0.8) * 0.12;
     this.boss.scale.setScalar((sim.bossTele > 0 ? 1.04 : 1) * this.bossFit);
     this.boss.position.set(sim.bossX, 0, 0.55);
-    this.boss.updateMatrixWorld(true);
-    const bossBox = new THREE.Box3().setFromObject(this.boss);
-    const bossMid = (bossBox.min.y + bossBox.max.y) * 0.5;
-    this.boss.position.y += sim.bossY - 0.15 - bossMid;
+    if (this.t - this.bossBoxAt > 0.12) {
+      this.bossBoxAt = this.t;
+      this.boss.updateMatrixWorld(true);
+      const bossBox = new THREE.Box3().setFromObject(this.boss);
+      const bossMid = (bossBox.min.y + bossBox.max.y) * 0.5;
+      this.boss.position.y += sim.bossY - 0.15 - bossMid;
+      this.bossLift = this.boss.position.y;
+    } else {
+      this.boss.position.y = this.bossLift;
+    }
     for (const g of this.gases.values()) {
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < 2; i++) {
         const vapor = g.getObjectByName("vapor" + i);
         if (!vapor) continue;
         const rise = (this.t * 0.42 + i * 0.16) % 1;
@@ -866,15 +901,17 @@ diffuseColor.rgb *= 0.92 + n * 0.14;`);
       if (ev.type === "bosshit") this.parts.burst(sim.bossX, sim.bossY, 0.7, 0xffaa66, 12, 3.2, 0.38);
     }
     this.shake = Math.max(0, this.shake - dt * 0.8);
-    if (sim.drilling) {
-      this.parts.burst(sim.px, sim.py - 1.7, 0.98, 0xfff6d2, 6, 4.2, 0.28);
-      this.parts.burst(sim.px, sim.py - 1.45, 0.94, 0xff8a28, 4, 3.2, 0.24);
-      this.chips.burst(sim.px, sim.py - 1.4, 0.86, 0xc4a080, 5, 2.4, 0.55);
+    this.drillDust -= dt;
+    if (sim.drilling && this.drillDust <= 0) {
+      this.drillDust = 0.08;
+      this.parts.burst(drawX, drawY - 1.7, 0.98, 0xfff6d2, 2, 4.2, 0.28);
+      this.parts.burst(drawX, drawY - 1.45, 0.94, 0xff8a28, 2, 3.2, 0.24);
+      this.chips.burst(drawX, drawY - 1.4, 0.86, 0xc4a080, 2, 2.4, 0.55);
     }
     if (sim.py < sim.worldY(sim.level.layout.cavernRow) && Math.random() < 0.08) {
       this.parts.burst((Math.random() - 0.5) * 5, sim.worldY(sim.rows - 2) + 0.2, 0.3, 0xff7a28, 1, 0.8, 0.35);
     }
-    this.placeCam(1 - Math.pow(0.0008, dt));
+    this.placeCam(1 - Math.exp(-8 * dt));
     void menu;
   }
 

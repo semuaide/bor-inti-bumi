@@ -27,6 +27,8 @@ export class Particles {
   base: Float32Array;
   pts: THREE.Points;
   i = 0;
+  tint = new THREE.Color();
+  live = 0;
   constructor(parent: THREE.Object3D) {
     this.pos = new Float32Array(this.n * 3);
     this.col = new Float32Array(this.n * 3);
@@ -54,7 +56,8 @@ export class Particles {
     parent.add(this.pts);
   }
   burst(x: number, y: number, z: number, color: number, count: number, speed = 4, life = 0.45) {
-    const c = new THREE.Color(color);
+    const c = this.tint.set(color);
+    this.live = Math.min(this.n, this.live + count);
     for (let k = 0; k < count; k++) {
       const i = this.i;
       this.i = (this.i + 1) % this.n;
@@ -74,8 +77,11 @@ export class Particles {
     }
   }
   update(dt: number) {
+    if (this.live <= 0) return;
+    let live = 0;
     for (let i = 0; i < this.n; i++) {
       if (this.life[i] <= 0) continue;
+      live++;
       this.life[i] -= dt;
       const j = i * 3;
       if (this.life[i] <= 0) {
@@ -91,6 +97,7 @@ export class Particles {
       this.col[j + 1] = this.base[j + 1] * f;
       this.col[j + 2] = this.base[j + 2] * f;
     }
+    this.live = live;
     this.pts.geometry.attributes.position.needsUpdate = true;
     this.pts.geometry.attributes.color.needsUpdate = true;
   }
@@ -106,6 +113,8 @@ export class Chips {
   base: Float32Array;
   pts: THREE.Points;
   i = 0;
+  tint = new THREE.Color();
+  live = 0;
   constructor(parent: THREE.Object3D) {
     this.pos = new Float32Array(this.n * 3);
     this.col = new Float32Array(this.n * 3);
@@ -133,7 +142,8 @@ export class Chips {
     parent.add(this.pts);
   }
   burst(x: number, y: number, z: number, color: number, count: number, speed = 2.2, life = 0.55) {
-    const c = new THREE.Color(color);
+    const c = this.tint.set(color);
+    this.live = Math.min(this.n, this.live + count);
     for (let k = 0; k < count; k++) {
       const i = this.i;
       this.i = (this.i + 1) % this.n;
@@ -152,8 +162,11 @@ export class Chips {
     }
   }
   update(dt: number) {
+    if (this.live <= 0) return;
+    let live = 0;
     for (let i = 0; i < this.n; i++) {
       if (this.life[i] <= 0) continue;
+      live++;
       this.life[i] -= dt;
       const j = i * 3;
       if (this.life[i] <= 0) {
@@ -169,6 +182,7 @@ export class Chips {
       this.col[j + 1] = this.base[j + 1] * f;
       this.col[j + 2] = this.base[j + 2] * f;
     }
+    this.live = live;
     this.pts.geometry.attributes.position.needsUpdate = true;
     this.pts.geometry.attributes.color.needsUpdate = true;
   }

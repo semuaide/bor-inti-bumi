@@ -537,8 +537,15 @@ export class Sim {
     this.time += dt;
     this.inv = Math.max(0, this.inv - dt);
     const spd = 3.35;
-    this.vx = this.inputX * spd;
-    this.vy = this.inputY * spd;
+    const wantX = this.inputX * spd;
+    const wantY = this.inputY * spd;
+    const ease = 1 - Math.exp(-18 * dt);
+    this.vx += (wantX - this.vx) * ease;
+    this.vy += (wantY - this.vy) * ease;
+    if (Math.hypot(this.vx, this.vy) < 0.02 && Math.hypot(this.inputX, this.inputY) < 0.05) {
+      this.vx = 0;
+      this.vy = 0;
+    }
     if (Math.hypot(this.inputX, this.inputY) > 0.15) this.face = Math.atan2(this.inputY, this.inputX);
 
     const moving = Math.hypot(this.vx, this.vy) > 0.05;

@@ -78,6 +78,9 @@ function startLevel(id: number) {
   levelId = id;
   const lv = LEVELS[id - 1];
   sim = new Sim(lv, { upgrades: store.data.upgrades, help: helpMul(store.data) });
+  prevX = sim.px;
+  prevY = sim.py;
+  acc = 0;
   world.load(sim);
   void world.loadBoss(id);
   screen = "play";
@@ -400,6 +403,8 @@ window.addEventListener("pagehide", () => store.save());
 
 let viewW = 0;
 let viewH = 0;
+let prevX = 0;
+let prevY = 0;
 function frame(now: number) {
   requestAnimationFrame(frame);
   const vv = window.visualViewport;
@@ -410,7 +415,7 @@ function frame(now: number) {
     viewH = nextH;
     world.resize();
   }
-  const dt = Math.min(0.05, (now - last) / 1000);
+  const dt = Math.min(0.08, Math.max(0, (now - last) / 1000));
   last = now;
   toastT = Math.max(0, toastT - dt);
   hintT = Math.max(0, hintT - dt);
@@ -419,11 +424,15 @@ function frame(now: number) {
     acc += dt;
     const v = inputVector();
     sim.setInput(v.x, v.y);
-    while (acc >= 1 / 60) {
+    let steps = 0;
+    while (acc >= 1 / 60 && steps < 5) {
+      prevX = sim.px;
+      prevY = sim.py;
       const wasShop = sim.shopReady;
       const wasCargo = sim.cargo;
       sim.step(1 / 60);
       acc -= 1 / 60;
+      steps++;
       if (!wasShop && sim.shopReady && wasCargo > 0) bankNote();
       for (const ev of sim.events) {
         if (ev.type === "crystal") sound.crystal();
@@ -442,6 +451,13 @@ function frame(now: number) {
       sim.events.length = 0;
       if (screen !== "play") break;
     }
+    if (steps === 0) {
+      prevX = sim.px;
+      prevY = sim.py;
+    }
+    if (acc > 1 / 60) acc = 0;
+    const alpha = Math.min(1, acc / (1 / 60));
+    world.setView(prevX + (sim.px - prevX) * alpha, prevY + (sim.py - prevY) * alpha);
     sound.setDrilling(!!sim?.drilling);
     sound.music(dt, (sim?.depthM ?? 0) > 160);
     if (screen === "play") {

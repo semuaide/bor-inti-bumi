@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Sim } from "../game/sim";
 import { canvasTex } from "./kit";
 
@@ -128,107 +127,182 @@ export function rockTexture() {
   return t;
 }
 
-export function buildGround(sim: Sim) {
-  const pos: number[] = [];
-  const col: number[] = [];
-  const uv: number[] = [];
-  const idx: number[] = [];
+const GRID = SUB + 1;
+const CELL_VERTS = GRID * GRID + 16;
+const CELL_IDX = SUB * SUB * 6 + 24;
 
-  const pushVert = (x: number, y: number, z: number, rgb: number[]) => {
-    pos.push(x, y, z);
-    col.push(rgb[0], rgb[1], rgb[2]);
-    uv.push(x * 0.28, y * 0.28);
-    return pos.length / 3 - 1;
-  };
+export class GroundField {
+  geometry: THREE.BufferGeometry;
+  private pos: Float32Array;
+  private col: Float32Array;
+  private uv: Float32Array;
+  private idx: Uint32Array;
+  private cols: number;
+  private rows: number;
+  private cursor = 0;
+  private indexCursor = 0;
 
-  const quad = (a: number, b: number, c: number, d: number) => {
-    idx.push(a, c, b, a, d, c);
-  };
+  constructor(sim: Sim) {
+    this.cols = sim.cols;
+    this.rows = sim.rows;
+    const cells = sim.cols * sim.rows;
+    this.pos = new Float32Array(cells * CELL_VERTS * 3);
+    this.col = new Float32Array(cells * CELL_VERTS * 3);
+    this.uv = new Float32Array(cells * CELL_VERTS * 2);
+    this.idx = new Uint32Array(cells * CELL_IDX);
+    this.geometry = new THREE.BufferGeometry();
+    this.geometry.setAttribute("position", new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
+    this.geometry.setAttribute("color", new THREE.BufferAttribute(this.col, 3).setUsage(THREE.DynamicDrawUsage));
+    this.geometry.setAttribute("uv", new THREE.BufferAttribute(this.uv, 2).setUsage(THREE.DynamicDrawUsage));
+    this.geometry.setIndex(new THREE.BufferAttribute(this.idx, 1).setUsage(THREE.DynamicDrawUsage));
+    this.rebuild(sim);
+  }
 
-  for (let r = 0; r < sim.rows; r++) {
-    for (let c = 0; c < sim.cols; c++) {
-      const k = sim.kindAt(c, r);
-      const x0 = sim.worldX(c) - 0.5;
-      const y1 = sim.worldY(r) + 0.5;
+  rebuild(sim: Sim) {
+    for (let r = 0; r < sim.rows; r++) for (let c = 0; c < sim.cols; c++) this.writeCell(sim, c, r);
+    this.upload();
+  }
+
+  refresh(sim: Sim, cells: Array<[number, number]>) {
+    const seen = new Set<number>();
+    for (const [c, r] of cells) {
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          const nc = c + dc;
+          const nr = r + dr;
+          if (!sim.inb(nc, nr)) continue;
+          const key = nr * sim.cols + nc;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          this.writeCell(sim, nc, nr);
+        }
+      }
+    }
+    this.upload();
+  }
+
+  private slot(c: number, r: number) {
+    return r * this.cols + c;
+  }
+
+  private pushVert(x: number, y: number, z: number, rgb: number[]) {
+    const i = this.cursor++;
+    this.pos[i * 3] = x;
+    this.pos[i * 3 + 1] = y;
+    this.pos[i * 3 + 2] = z;
+    this.col[i * 3] = rgb[0];
+    this.col[i * 3 + 1] = rgb[1];
+    this.col[i * 3 + 2] = rgb[2];
+    this.uv[i * 2] = x * 0.28;
+    this.uv[i * 2 + 1] = y * 0.28;
+    return i;
+  }
+
+  private quad(a: number, b: number, c: number, d: number) {
+    const i = this.indexCursor;
+    this.idx[i] = a;
+    this.idx[i + 1] = c;
+    this.idx[i + 2] = b;
+    this.idx[i + 3] = a;
+    this.idx[i + 4] = d;
+    this.idx[i + 5] = c;
+    this.indexCursor += 6;
+  }
+
+  private writeCell(sim: Sim, c: number, r: number) {
+    const slot = this.slot(c, r);
+    const vertBase = slot * CELL_VERTS;
+    const indexBase = slot * CELL_IDX;
+    this.cursor = vertBase;
+    this.indexCursor = indexBase;
+    const vertEnd = vertBase + CELL_VERTS;
+    const indexEnd = indexBase + CELL_IDX;
+    const k = sim.kindAt(c, r);
+    const x0 = sim.worldX(c) - 0.5;
+    const y1 = sim.worldY(r) + 0.5;
+    if (k !== "lava") {
+      const base = new Array<number>(GRID * GRID);
       if (k === "air") {
-        const base = new Array<number>((SUB + 1) * (SUB + 1));
         for (let sy = 0; sy <= SUB; sy++) {
           for (let sx = 0; sx <= SUB; sx++) {
             const rawX = x0 + sx / SUB;
             const rawY = y1 - sy / SUB;
             const wpt = warp(rawX, rawY);
             const lit = strataColor(sim, rawX, rawY).map((v) => v * 0.78 + 0.06);
-            base[sy * (SUB + 1) + sx] = pushVert(wpt.x, wpt.y, -0.38 + surfaceZ(rawX, rawY) * 0.12, lit);
+            base[sy * GRID + sx] = this.pushVert(wpt.x, wpt.y, -0.38 + surfaceZ(rawX, rawY) * 0.12, lit);
           }
         }
-        for (let sy = 0; sy < SUB; sy++) {
-          for (let sx = 0; sx < SUB; sx++) {
-            const i = sy * (SUB + 1) + sx;
-            const a = base[i];
-            const b = base[i + 1];
-            const c = base[i + 1 + SUB + 1];
-            const d = base[i + SUB + 1];
-            if (hash(c * 19 + sx + 0.3, r * 23 + sy) > 0.5) quad(a, b, c, d);
-            else idx.push(a, d, b, b, d, c);
+      } else {
+        for (let sy = 0; sy <= SUB; sy++) {
+          for (let sx = 0; sx <= SUB; sx++) {
+            const rawX = x0 + sx / SUB;
+            const rawY = y1 - sy / SUB;
+            const w = warp(rawX, rawY);
+            let px = w.x;
+            let py = w.y;
+            let pz = surfaceZ(rawX, rawY);
+            const edge = 0.04;
+            if (openCell(sim, c - 1, r) && rawX <= x0 + edge) { px += 0.22 + fbm(rawX * 1.7, rawY) * 0.16; pz -= 0.08; }
+            if (openCell(sim, c + 1, r) && rawX >= x0 + 1 - edge) { px -= 0.22 + fbm(rawX * 1.7 + 2, rawY) * 0.16; pz -= 0.08; }
+            if (openCell(sim, c, r - 1) && rawY >= y1 - edge) { py -= 0.2 + fbm(rawX, rawY * 1.6 + 3) * 0.16; pz -= 0.08; }
+            if (openCell(sim, c, r + 1) && rawY <= y1 - 1 + edge) { py += 0.2 + fbm(rawX + 1, rawY * 1.6) * 0.16; pz -= 0.08; }
+            base[sy * GRID + sx] = this.pushVert(px, py, pz, strataColor(sim, rawX, rawY));
           }
-        }
-        continue;
-      }
-      if (k === "lava") continue;
-
-      const base = new Array<number>((SUB + 1) * (SUB + 1));
-      for (let sy = 0; sy <= SUB; sy++) {
-        for (let sx = 0; sx <= SUB; sx++) {
-          const rawX = x0 + sx / SUB;
-          const rawY = y1 - sy / SUB;
-          const w = warp(rawX, rawY);
-          let px = w.x;
-          let py = w.y;
-          let pz = surfaceZ(rawX, rawY);
-          const edge = 0.04;
-          if (openCell(sim, c - 1, r) && rawX <= x0 + edge) { px += 0.22 + fbm(rawX * 1.7, rawY) * 0.16; pz -= 0.08; }
-          if (openCell(sim, c + 1, r) && rawX >= x0 + 1 - edge) { px -= 0.22 + fbm(rawX * 1.7 + 2, rawY) * 0.16; pz -= 0.08; }
-          if (openCell(sim, c, r - 1) && rawY >= y1 - edge) { py -= 0.2 + fbm(rawX, rawY * 1.6 + 3) * 0.16; pz -= 0.08; }
-          if (openCell(sim, c, r + 1) && rawY <= y1 - 1 + edge) { py += 0.2 + fbm(rawX + 1, rawY * 1.6) * 0.16; pz -= 0.08; }
-          const rgb = strataColor(sim, rawX, rawY);
-          base[sy * (SUB + 1) + sx] = pushVert(px, py, pz, rgb);
         }
       }
       for (let sy = 0; sy < SUB; sy++) {
         for (let sx = 0; sx < SUB; sx++) {
-          const i = sy * (SUB + 1) + sx;
+          const i = sy * GRID + sx;
           const a = base[i];
           const b = base[i + 1];
-          const c = base[i + 1 + SUB + 1];
-          const d = base[i + SUB + 1];
-          if (hash(c * 19 + sx + 0.3, r * 23 + sy) > 0.5) quad(a, b, c, d);
-          else idx.push(a, d, b, b, d, c);
+          const d = base[i + GRID];
+          const e = base[i + 1 + GRID];
+          if (hash(c * 19 + sx + 0.3, r * 23 + sy) > 0.5) this.quad(a, b, e, d);
+          else {
+            const n = this.indexCursor;
+            this.idx[n] = a;
+            this.idx[n + 1] = d;
+            this.idx[n + 2] = b;
+            this.idx[n + 3] = b;
+            this.idx[n + 4] = d;
+            this.idx[n + 5] = e;
+            this.indexCursor += 6;
+          }
         }
       }
-
-      const slope = (lx: number, ly: number, rx: number, ry: number, ix: number, iy: number, jx: number, jy: number) => {
-        const rgb = strataColor(sim, (lx + rx) * 0.5, (ly + ry) * 0.5).map((v) => Math.min(1, v * 1.08 + 0.05));
-        const lipA = pushVert(lx, ly, surfaceZ(lx, ly) - 0.01, rgb);
-        const lipB = pushVert(rx, ry, surfaceZ(rx, ry) - 0.01, rgb);
-        const floorA = pushVert(ix, iy, -0.34, rgb.map((v) => v * 0.86));
-        const floorB = pushVert(jx, jy, -0.34, rgb.map((v) => v * 0.86));
-        quad(lipA, floorA, floorB, lipB);
-      };
-      if (openCell(sim, c - 1, r)) slope(x0 + 0.3, y1, x0 + 0.3, y1 - 1, x0 - 0.18, y1, x0 - 0.18, y1 - 1);
-      if (openCell(sim, c + 1, r)) slope(x0 + 0.7, y1 - 1, x0 + 0.7, y1, x0 + 1.18, y1 - 1, x0 + 1.18, y1);
-      if (openCell(sim, c, r - 1)) slope(x0, y1 - 0.3, x0 + 1, y1 - 0.3, x0, y1 + 0.16, x0 + 1, y1 + 0.16);
-      if (openCell(sim, c, r + 1)) slope(x0 + 1, y1 - 0.7, x0, y1 - 0.7, x0 + 1, y1 - 1.16, x0, y1 - 1.16);
+      if (k !== "air") {
+        const slope = (lx: number, ly: number, rx: number, ry: number, ix: number, iy: number, jx: number, jy: number) => {
+          const rgb = strataColor(sim, (lx + rx) * 0.5, (ly + ry) * 0.5).map((v) => Math.min(1, v * 1.08 + 0.05));
+          const lipA = this.pushVert(lx, ly, surfaceZ(lx, ly) - 0.01, rgb);
+          const lipB = this.pushVert(rx, ry, surfaceZ(rx, ry) - 0.01, rgb);
+          const floorA = this.pushVert(ix, iy, -0.34, rgb.map((v) => v * 0.86));
+          const floorB = this.pushVert(jx, jy, -0.34, rgb.map((v) => v * 0.86));
+          this.quad(lipA, floorA, floorB, lipB);
+        };
+        if (openCell(sim, c - 1, r)) slope(x0 + 0.3, y1, x0 + 0.3, y1 - 1, x0 - 0.18, y1, x0 - 0.18, y1 - 1);
+        if (openCell(sim, c + 1, r)) slope(x0 + 0.7, y1 - 1, x0 + 0.7, y1, x0 + 1.18, y1 - 1, x0 + 1.18, y1);
+        if (openCell(sim, c, r - 1)) slope(x0, y1 - 0.3, x0 + 1, y1 - 0.3, x0, y1 + 0.16, x0 + 1, y1 + 0.16);
+        if (openCell(sim, c, r + 1)) slope(x0 + 1, y1 - 0.7, x0, y1 - 0.7, x0 + 1, y1 - 1.16, x0, y1 - 1.16);
+      }
+    }
+    while (this.cursor < vertEnd) this.pushVert(0, 0, -4, [0, 0, 0]);
+    while (this.indexCursor < indexEnd) {
+      this.idx[this.indexCursor++] = vertBase;
     }
   }
 
-  let geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
-  geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-  geo.setIndex(idx);
-  geo = mergeVertices(geo, 0.001);
-  geo.computeVertexNormals();
-  return geo;
+  private upload() {
+    this.geometry.attributes.position.needsUpdate = true;
+    this.geometry.attributes.color.needsUpdate = true;
+    this.geometry.attributes.uv.needsUpdate = true;
+    this.geometry.index!.needsUpdate = true;
+    this.geometry.computeVertexNormals();
+    this.geometry.computeBoundingSphere();
+  }
+}
+
+export function buildGround(sim: Sim) {
+  return new GroundField(sim).geometry;
 }
 
 export function lavaMaterial() {
