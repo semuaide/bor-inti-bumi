@@ -1,0 +1,4 @@
+Quaternius models, CC0 1.0.
+Animated Monster Pack: Skeleton, Slime, Bat, Dragon. https://quaternius.com/packs/animatedmonster.html
+Easy Enemies: Spider. https://quaternius.com/packs/easyenemies.html
+Bundled locally for Bor Inti Bumi.

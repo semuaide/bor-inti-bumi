@@ -1,0 +1,226 @@
+{
+  "schemaVersion": 1,
+  "game": "bor-inti-bumi",
+  "levels": [
+    {
+      "id": 1,
+      "name": "Gerbang Tanah",
+      "theme": "tanah-biru",
+      "mechanic": "gema-gas",
+      "difficulty": "mudah",
+      "camera": "samping",
+      "seed": 1701,
+      "depthM": 320,
+      "cols": 18,
+      "rows": 64,
+      "timeLimitSec": null,
+      "objectives": [{ "type": "kalahkan_penjaga", "target": 1 }],
+      "lose": [{ "type": "lambung_habis" }, { "type": "bahan_bakar_habis" }],
+      "stars": [
+        { "type": "complete" },
+        { "type": "kristal", "value": 18 },
+        { "type": "lambung", "value": 40 }
+      ],
+      "spawn": [9, 1],
+      "checkpoints": [[9, 22], [9, 42]],
+      "layout": {
+        "strata": [
+          { "kind": "tanah", "until": 12 },
+          { "kind": "lempung", "until": 26 },
+          { "kind": "batu", "until": 48 },
+          { "kind": "keras", "until": 54 }
+        ],
+        "cavernRow": 55
+      },
+      "entities": [
+        { "type": "kristal", "count": 28 },
+        { "type": "peti", "count": 3 },
+        { "type": "gas", "count": 8 },
+        { "type": "cacing", "count": 2 },
+        { "type": "batu_jatuh", "count": 6 },
+        { "type": "lava", "count": 4 }
+      ],
+      "waves": [],
+      "boss": { "id": "penjaga-rongga", "name": "Penjaga Rongga", "hp": 160 },
+      "powerups": ["magnet", "hemat", "tahan", "gema", "kilat"],
+      "rewards": { "coins": 180, "bookId": "the-hobbit" },
+      "rules": { "fuel": 100, "hull": 100, "bombs": 3, "fuelDrain": 1 }
+    },
+    {
+      "id": 2,
+      "name": "Sungai Lempung",
+      "theme": "lempung-basah",
+      "mechanic": "arus-lempung",
+      "difficulty": "sedang",
+      "camera": "samping",
+      "seed": 2202,
+      "depthM": 480,
+      "cols": 18,
+      "rows": 72,
+      "timeLimitSec": null,
+      "objectives": [{ "type": "kalahkan_penjaga", "target": 1 }],
+      "lose": [{ "type": "lambung_habis" }, { "type": "bahan_bakar_habis" }],
+      "stars": [
+        { "type": "complete" },
+        { "type": "kristal", "value": 24 },
+        { "type": "lambung", "value": 35 }
+      ],
+      "spawn": [9, 1],
+      "checkpoints": [[9, 24], [9, 48]],
+      "layout": {
+        "strata": [
+          { "kind": "tanah", "until": 10 },
+          { "kind": "lempung", "until": 30 },
+          { "kind": "batu", "until": 54 },
+          { "kind": "keras", "until": 62 }
+        ],
+        "cavernRow": 63
+      },
+      "entities": [
+        { "type": "kristal", "count": 32 },
+        { "type": "peti", "count": 3 },
+        { "type": "gas", "count": 11 },
+        { "type": "cacing", "count": 3 },
+        { "type": "batu_jatuh", "count": 8 },
+        { "type": "lava", "count": 6 }
+      ],
+      "waves": [],
+      "boss": { "id": "penjaga-lempung", "name": "Penjaga Lempung", "hp": 210 },
+      "powerups": ["magnet", "hemat", "tahan", "gema", "kilat"],
+      "rewards": { "coins": 240, "bookId": "twenty-thousand-leagues" },
+      "rules": { "fuel": 118, "hull": 100, "bombs": 3, "fuelDrain": 1.04 }
+    },
+    {
+      "id": 3,
+      "name": "Urat Kristal",
+      "theme": "batu-kristal",
+      "mechanic": "denyut-urat",
+      "difficulty": "sedang",
+      "camera": "samping",
+      "seed": 3303,
+      "depthM": 640,
+      "cols": 20,
+      "rows": 78,
+      "timeLimitSec": null,
+      "objectives": [{ "type": "kalahkan_penjaga", "target": 1 }],
+      "lose": [{ "type": "lambung_habis" }, { "type": "bahan_bakar_habis" }],
+      "stars": [
+        { "type": "complete" },
+        { "type": "kristal", "value": 30 },
+        { "type": "lambung", "value": 30 }
+      ],
+      "spawn": [10, 1],
+      "checkpoints": [[10, 26], [10, 52]],
+      "layout": {
+        "strata": [
+          { "kind": "tanah", "until": 8 },
+          { "kind": "lempung", "until": 24 },
+          { "kind": "batu", "until": 58 },
+          { "kind": "keras", "until": 68 }
+        ],
+        "cavernRow": 69
+      },
+      "entities": [
+        { "type": "kristal", "count": 40 },
+        { "type": "peti", "count": 4 },
+        { "type": "gas", "count": 12 },
+        { "type": "cacing", "count": 3 },
+        { "type": "batu_jatuh", "count": 9 },
+        { "type": "lava", "count": 7 }
+      ],
+      "waves": [],
+      "boss": { "id": "penjaga-kristal", "name": "Penjaga Kristal", "hp": 250 },
+      "powerups": ["magnet", "hemat", "tahan", "gema", "kilat"],
+      "rewards": { "coins": 300, "bookId": "cosmos" },
+      "rules": { "fuel": 108, "hull": 100, "bombs": 3, "fuelDrain": 1.05 }
+    },
+    {
+      "id": 4,
+      "name": "Nadi Magma",
+      "theme": "magma",
+      "mechanic": "semburan-magma",
+      "difficulty": "sulit",
+      "camera": "samping",
+      "seed": 4404,
+      "depthM": 820,
+      "cols": 20,
+      "rows": 84,
+      "timeLimitSec": null,
+      "objectives": [{ "type": "kalahkan_penjaga", "target": 1 }],
+      "lose": [{ "type": "lambung_habis" }, { "type": "bahan_bakar_habis" }],
+      "stars": [
+        { "type": "complete" },
+        { "type": "kristal", "value": 34 },
+        { "type": "lambung", "value": 28 }
+      ],
+      "spawn": [10, 1],
+      "checkpoints": [[10, 28], [10, 42], [10, 56]],
+      "layout": {
+        "strata": [
+          { "kind": "tanah", "until": 8 },
+          { "kind": "lempung", "until": 22 },
+          { "kind": "batu", "until": 56 },
+          { "kind": "keras", "until": 72 }
+        ],
+        "cavernRow": 73
+      },
+      "entities": [
+        { "type": "kristal", "count": 42 },
+        { "type": "peti", "count": 4 },
+        { "type": "gas", "count": 14 },
+        { "type": "cacing", "count": 4 },
+        { "type": "batu_jatuh", "count": 10 },
+        { "type": "lava", "count": 10 }
+      ],
+      "waves": [],
+      "boss": { "id": "penjaga-magma", "name": "Penjaga Magma", "hp": 300 },
+      "powerups": ["magnet", "hemat", "tahan", "gema", "kilat"],
+      "rewards": { "coins": 380, "bookId": "the-martian" },
+      "rules": { "fuel": 128, "hull": 104, "bombs": 3, "fuelDrain": 1.08 }
+    },
+    {
+      "id": 5,
+      "name": "Inti Bumi",
+      "theme": "inti",
+      "mechanic": "denyut-inti",
+      "difficulty": "sulit",
+      "camera": "samping",
+      "seed": 5505,
+      "depthM": 1000,
+      "cols": 20,
+      "rows": 90,
+      "timeLimitSec": null,
+      "objectives": [{ "type": "kalahkan_penjaga", "target": 1 }],
+      "lose": [{ "type": "lambung_habis" }, { "type": "bahan_bakar_habis" }],
+      "stars": [
+        { "type": "complete" },
+        { "type": "kristal", "value": 40 },
+        { "type": "lambung", "value": 25 }
+      ],
+      "spawn": [10, 1],
+      "checkpoints": [[10, 30], [10, 60]],
+      "layout": {
+        "strata": [
+          { "kind": "tanah", "until": 8 },
+          { "kind": "lempung", "until": 22 },
+          { "kind": "batu", "until": 58 },
+          { "kind": "keras", "until": 78 }
+        ],
+        "cavernRow": 79
+      },
+      "entities": [
+        { "type": "kristal", "count": 48 },
+        { "type": "peti", "count": 4 },
+        { "type": "gas", "count": 16 },
+        { "type": "cacing", "count": 4 },
+        { "type": "batu_jatuh", "count": 12 },
+        { "type": "lava", "count": 12 }
+      ],
+      "waves": [],
+      "boss": { "id": "penjaga-inti", "name": "Penjaga Inti", "hp": 360 },
+      "powerups": ["magnet", "hemat", "tahan", "gema", "kilat"],
+      "rewards": { "coins": 480, "bookId": "jurassic-park" },
+      "rules": { "fuel": 124, "hull": 108, "bombs": 3, "fuelDrain": 1.1 }
+    }
+  ]
+}

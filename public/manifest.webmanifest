@@ -1,0 +1,12 @@
+{
+  "name": "Bor Inti Bumi",
+  "short_name": "Bor Inti Bumi",
+  "description": "Bor lapisan bumi, kumpulkan kristal, dan kalahkan penjaga gua.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#1a100c",
+  "theme_color": "#1a100c",
+  "lang": "id"
+}
